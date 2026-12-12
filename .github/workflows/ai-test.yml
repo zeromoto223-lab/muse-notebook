@@ -1,0 +1,39 @@
+name: ai-test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ai-test.yml'
+      - 'ai-prompt.txt'
+permissions:
+  contents: write
+  models: read
+jobs:
+  ask-ai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read prompt
+        id: prompt
+        run: |
+          if [ -f ai-prompt.txt ]; then
+            echo "text=$(cat ai-prompt.txt)" >> "$GITHUB_OUTPUT"
+          else
+            echo "text=メイド服のバリエーションを5つ、各1行で挙げてください。" >> "$GITHUB_OUTPUT"
+          fi
+      - id: inference
+        uses: actions/ai-inference@v1
+        with:
+          model: openai/gpt-4o-mini
+          system-prompt: 'You are a helpful assistant. Answer in Japanese.'
+          prompt: ${{ steps.prompt.outputs.text }}
+      - name: Save result
+        env:
+          AI_RESPONSE: ${{ steps.inference.outputs.response }}
+        run: |
+          printf '%s\n' "$AI_RESPONSE" > ai-test-result.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add ai-test-result.txt
+          git commit -m 'AI test result' || echo 'no changes'
+          git push
