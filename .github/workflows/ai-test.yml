@@ -19,8 +19,9 @@ jobs:
         run: |
           if [ -f ai-prompt.txt ]; then PROMPT=$(cat ai-prompt.txt); else PROMPT='メイド服のバリエーションを5つ、各1行で挙げてください。'; fi
           jq -n --arg p "$PROMPT" '{model:"openai/gpt-4o-mini",messages:[{role:"system",content:"You are a helpful assistant. Answer in Japanese."},{role:"user",content:$p}]}' > /tmp/req.json
-          curl -s -X POST https://models.github.ai/inference/chat/completions -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Content-Type: application/json' -d @/tmp/req.json > /tmp/res.json
-          cat /tmp/res.json
+          curl -s -w '\nHTTP_STATUS:%{http_code}\n' -X POST https://models.github.ai/inference/chat/completions -H 'Accept: application/vnd.github+json' -H "Authorization: Bearer $GITHUB_TOKEN" -H 'X-GitHub-Api-Version: 2022-11-28' -H 'Content-Type: application/json' -d @/tmp/req.json > /tmp/res.txt
+          cat /tmp/res.txt
+          head -n -1 /tmp/res.txt > /tmp/res.json
           jq -r '.choices[0].message.content // empty' /tmp/res.json > ai-test-result.txt
           test -s ai-test-result.txt
       - name: Save result
