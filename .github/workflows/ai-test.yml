@@ -13,25 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Read prompt
-        id: prompt
-        run: |
-          if [ -f ai-prompt.txt ]; then
-            echo "text=$(cat ai-prompt.txt)" >> "$GITHUB_OUTPUT"
-          else
-            echo "text=メイド服のバリエーションを5つ、各1行で挙げてください。" >> "$GITHUB_OUTPUT"
-          fi
-      - id: inference
-        uses: actions/ai-inference@v1
-        with:
-          model: openai/gpt-4o-mini
-          system-prompt: 'You are a helpful assistant. Answer in Japanese.'
-          prompt: ${{ steps.prompt.outputs.text }}
-      - name: Save result
+      - name: Ask GitHub Models
         env:
-          AI_RESPONSE: ${{ steps.inference.outputs.response }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          printf '%s\n' "$AI_RESPONSE" > ai-test-result.txt
+          if [ -f ai-prompt.txt ]; then PROMPT=$(cat ai-prompt.txt); else PROMPT='メイド服のバリエーションを5つ、各1行で挙げてください。'; fi
+          jq -n --arg p "$PROMPT" '{model:"openai/gpt-4o-mini",messages:[{role:"system",content:"You are a helpful assistant. Answer in Japanese."},{role:"user",content:$p}]}' > /tmp/req.json
+          curl -s -X POST https://models.github.ai/inference/chat/completions -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Content-Type: application/json' -d @/tmp/req.json > /tmp/res.json
+          cat /tmp/res.json
+          jq -r '.choices[0].message.content // empty' /tmp/res.json > ai-test-result.txt
+          test -s ai-test-result.txt
+      - name: Save result
+        run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           git add ai-test-result.txt
